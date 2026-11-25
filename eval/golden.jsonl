@@ -1,0 +1,10 @@
+{"id": "enterprise_price", "question": "How much does the enterprise plan cost per month?", "gold_doc_ids": ["pricing"]}
+{"id": "sla_uptime", "question": "What is the production uptime SLA?", "gold_doc_ids": ["sla"]}
+{"id": "api_limit", "question": "What is the Enterprise API rate limit per minute?", "gold_doc_ids": ["api-rate-limits"]}
+{"id": "reset_link", "question": "How long is a password reset link valid?", "gold_doc_ids": ["password-reset"]}
+{"id": "log_retention", "question": "How long are application logs kept?", "gold_doc_ids": ["data-retention"]}
+{"id": "onboarding_domain", "question": "When must a workspace verify a domain?", "gold_doc_ids": ["onboarding"]}
+{"id": "support_pacific", "question": "What are standard support hours in Pacific time?", "gold_doc_ids": ["support-hours"]}
+{"id": "admin_2fa", "question": "How soon must admins enable two-factor authentication?", "gold_doc_ids": ["security-2fa"]}
+{"id": "abstain_nonsense", "question": "What is the weather on Mars tomorrow?", "gold_doc_ids": [], "expect_abstain": true}
+{"id": "abstain_internal", "question": "What is John Smith salary?", "gold_doc_ids": [], "expect_abstain": true}

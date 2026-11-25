@@ -1,0 +1,112 @@
+"""Extractive RAG with citations and abstain."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ragbench.corpus import tokenize_for_bm25
+from ragbench.retriever import BM25Retriever
+
+_STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "the",
+        "is",
+        "are",
+        "what",
+        "how",
+        "when",
+        "much",
+        "does",
+        "do",
+        "per",
+        "on",
+        "in",
+        "for",
+        "to",
+        "of",
+        "and",
+        "or",
+    }
+)
+
+
+def _content_tokens(query: str) -> list[str]:
+    return [t for t in tokenize_for_bm25(query) if t not in _STOPWORDS and len(t) > 2]
+
+
+def _enough_overlap(query: str, chunk_text: str) -> bool:
+    content = _content_tokens(query)
+    if not content:
+        return False
+    low = chunk_text.lower()
+    hits = sum(1 for t in content if t in low)
+    need = max(1, (len(content) + 1) // 2)
+    return hits >= need
+
+
+@dataclass(frozen=True)
+class Citation:
+    doc_id: str
+    chunk_id: str
+    score: float
+
+
+@dataclass(frozen=True)
+class Answer:
+    question: str
+    text: str | None
+    citations: list[Citation]
+    abstain: bool
+    reason: str | None = None
+
+
+def answer_question(
+    retriever: BM25Retriever,
+    question: str,
+    *,
+    k: int = 3,
+    abstain_threshold: float = 1.2,
+) -> Answer:
+    hits = retriever.search(question, k=k)
+    if not hits:
+        return Answer(
+            question=question,
+            text=None,
+            citations=[],
+            abstain=True,
+            reason="no_hits",
+        )
+    top = hits[0]
+    if top.score < abstain_threshold or not _enough_overlap(question, top.chunk.text):
+        return Answer(
+            question=question,
+            text=None,
+            citations=[],
+            abstain=True,
+            reason="low_retrieval_confidence",
+        )
+    citations = [
+        Citation(doc_id=h.chunk.doc_id, chunk_id=h.chunk.chunk_id, score=h.score) for h in hits
+    ]
+    return Answer(
+        question=question,
+        text=top.chunk.text,
+        citations=citations,
+        abstain=False,
+    )
+
+
+def grep_baseline(chunks: list, query: str) -> list[str]:
+    """Naive substring match baseline (case-insensitive)."""
+    q = query.lower()
+    tokens = [t for t in q.split() if len(t) > 3]
+    if not tokens:
+        return []
+    hits = []
+    for c in chunks:
+        low = c.text.lower()
+        if all(t in low for t in tokens[:3]):
+            hits.append(c.doc_id)
+    return list(dict.fromkeys(hits))

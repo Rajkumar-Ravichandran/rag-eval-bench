@@ -1,0 +1,49 @@
+"""CLI."""
+
+from __future__ import annotations
+
+import argparse
+import json
+
+from ragbench.eval_runner import run_eval
+from ragbench.rag import answer_question
+from ragbench.retriever import BM25Retriever
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="RAG eval bench")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    ask = sub.add_parser("ask", help="Answer one question")
+    ask.add_argument("question")
+
+    ev = sub.add_parser("eval", help="Run golden eval")
+    ev.add_argument("--k", type=int, default=5)
+    ev.add_argument("--fail-below", type=float, default=0.75, help="Min citation_hit_rate")
+
+    args = parser.parse_args(argv)
+    if args.cmd == "ask":
+        retriever = BM25Retriever()
+        ans = answer_question(retriever, args.question)
+        print(json.dumps(ans.__dict__, default=lambda o: o.__dict__, indent=2))
+        return
+
+    report = run_eval(k=args.k)
+    print(
+        json.dumps(
+            {
+                "n": report.n,
+                "recall_at_k": round(report.recall_at_k, 4),
+                "citation_hit_rate": round(report.citation_hit_rate, 4),
+                "abstain_accuracy": round(report.abstain_accuracy, 4),
+                "grep_recall": round(report.grep_recall, 4),
+            },
+            indent=2,
+        )
+    )
+    if report.citation_hit_rate < args.fail_below:
+        raise SystemExit(f"citation_hit_rate {report.citation_hit_rate} < {args.fail_below}")
+
+
+if __name__ == "__main__":
+    main()

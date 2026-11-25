@@ -1,0 +1,29 @@
+# rag-eval-bench
+
+Fixed corpus **RAG** with **BM25**, extractive answers, citation doc ids, and a golden eval harness.
+
+## Quick start
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
+make check
+make demo
+```
+
+## Decision enabled
+
+You ship RAG only when **recall@k**, **citation hit rate**, and **abstain** behavior are measured on gold questions.
+
+## Failure mode
+
+Synonym drift hurts BM25. Eval will fail if corpus and gold set diverge.
+
+## Critic
+
+**Skeptic:** “BM25 is not RAG in 2026.”  
+**Response:** Wave 1 tests **eval discipline and citations** without an LLM bill. Swap retriever; keep `eval/golden.jsonl`.
+
+See [PLAN.md](PLAN.md) and [CASE_STUDY.md](CASE_STUDY.md).
+
+MIT License.
