@@ -37,11 +37,11 @@ def _content_tokens(query: str) -> list[str]:
 
 
 def _enough_overlap(query: str, chunk_text: str) -> bool:
-    content = _content_tokens(query)
+    content = set(_content_tokens(query))
     if not content:
         return False
-    low = chunk_text.lower()
-    hits = sum(1 for t in content if t in low)
+    chunk_tokens = set(tokenize_for_bm25(chunk_text))
+    hits = len(content & chunk_tokens)
     need = max(1, (len(content) + 1) // 2)
     return hits >= need
 

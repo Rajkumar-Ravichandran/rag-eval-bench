@@ -1,5 +1,7 @@
+import pytest
+
 from ragbench.eval_runner import run_eval
-from ragbench.rag import answer_question
+from ragbench.rag import _enough_overlap, answer_question
 from ragbench.retriever import BM25Retriever
 
 
@@ -11,10 +13,31 @@ def test_enterprise_price_citation() -> None:
     assert "1200" in (ans.text or "")
 
 
+@pytest.mark.parametrize(
+    ("question", "doc_id", "answer_fragment"),
+    [
+        ("What are standard support hours in Pacific time?", "support-hours", "6 AM to 6 PM"),
+        ("How soon must admins enable two-factor authentication?", "security-2fa", "14 days"),
+    ],
+)
+def test_heading_context_prevents_abstaining_on_supported_answers(
+    question: str, doc_id: str, answer_fragment: str
+) -> None:
+    answer = answer_question(BM25Retriever(), question)
+
+    assert not answer.abstain
+    assert answer.citations[0].doc_id == doc_id
+    assert answer_fragment in (answer.text or "")
+
+
 def test_abstain_off_corpus() -> None:
     retriever = BM25Retriever()
     ans = answer_question(retriever, "weather on Mars tomorrow")
     assert ans.abstain
+
+
+def test_overlap_gate_requires_exact_tokens() -> None:
+    assert not _enough_overlap("rate latency quota", "SLA: latency and corporate benefits")
 
 
 def test_eval_meets_bar() -> None:
