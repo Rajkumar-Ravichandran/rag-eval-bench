@@ -109,6 +109,15 @@ def test_retriever_preserves_explicit_empty_corpus() -> None:
     assert retriever.search("anything") == []
 
 
+@pytest.mark.parametrize("k", [0, -1, 1.5, True])
+@pytest.mark.parametrize("chunks", [None, []])
+def test_retriever_rejects_invalid_result_count(k, chunks) -> None:
+    retriever = BM25Retriever(chunks)
+
+    with pytest.raises(ValueError, match="k must be a positive integer"):
+        retriever.search("anything", k=k)
+
+
 def test_golden_loader_rejects_string_abstain_flags(tmp_path) -> None:
     golden = tmp_path / "golden.jsonl"
     golden.write_text(

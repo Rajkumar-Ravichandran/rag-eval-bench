@@ -27,7 +27,9 @@ class BM25Retriever:
         return self._chunks
 
     def search(self, query: str, k: int = 5) -> list[Hit]:
-        if not self._chunks or self._bm25 is None or k <= 0:
+        if isinstance(k, bool) or not isinstance(k, int) or k <= 0:
+            raise ValueError("k must be a positive integer")
+        if not self._chunks or self._bm25 is None:
             return []
         tokens = tokenize_for_bm25(query)
         scores = self._bm25.get_scores(tokens)
