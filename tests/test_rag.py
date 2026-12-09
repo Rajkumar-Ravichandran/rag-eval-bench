@@ -1,6 +1,8 @@
+from types import SimpleNamespace
+
 import pytest
 
-from ragbench.eval_runner import load_golden, run_eval
+from ragbench.eval_runner import EvalRow, load_golden, run_eval
 from ragbench.rag import Answer, _enough_overlap, answer_question
 from ragbench.retriever import BM25Retriever
 
@@ -72,6 +74,32 @@ def test_abstain_accuracy_penalizes_abstaining_on_answerable_questions(monkeypat
     report = run_eval()
 
     assert report.abstain_accuracy == pytest.approx(0.2)
+
+
+def test_recall_counts_each_relevant_document(monkeypatch) -> None:
+    class OneDocRetriever:
+        chunks = ()
+
+        def search(self, _question, k):
+            return [SimpleNamespace(chunk=SimpleNamespace(doc_id="doc-a"))]
+
+    monkeypatch.setattr("ragbench.eval_runner.BM25Retriever", OneDocRetriever)
+    monkeypatch.setattr(
+        "ragbench.eval_runner.load_golden",
+        lambda: [EvalRow("multi", "question", ["doc-a", "doc-b"])],
+    )
+    monkeypatch.setattr(
+        "ragbench.eval_runner.answer_question",
+        lambda _retriever, question, **_kwargs: Answer(
+            question=question, text="answer", citations=[], abstain=False
+        ),
+    )
+    monkeypatch.setattr("ragbench.eval_runner.grep_baseline", lambda _chunks, _question: ["doc-a"])
+
+    report = run_eval()
+
+    assert report.recall_at_k == pytest.approx(0.5)
+    assert report.grep_recall == pytest.approx(0.5)
 
 
 def test_retriever_preserves_explicit_empty_corpus() -> None:

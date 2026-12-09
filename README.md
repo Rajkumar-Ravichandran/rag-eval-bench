@@ -13,7 +13,7 @@ make demo
 
 ## Decision enabled
 
-You ship RAG only when **recall@k**, **citation hit rate**, and **abstain** behavior are measured on gold questions.
+You ship RAG only when **recall@k**, **citation hit rate**, and **abstain** behavior are measured on gold questions. Recall averages the fraction of each answerable question's gold documents retrieved in the top *k*.
 
 ## Failure mode
 

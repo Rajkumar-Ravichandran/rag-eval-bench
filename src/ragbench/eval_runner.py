@@ -86,10 +86,10 @@ def load_golden(path: Path | None = None) -> list[EvalRow]:
 def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
     retriever = BM25Retriever()
     rows = load_golden()
-    recall_hits = 0
+    recall_scores: list[float] = []
     citation_hits = 0
     abstain_correct = 0
-    grep_hits = 0
+    grep_scores: list[float] = []
 
     for row in rows:
         ans = answer_question(retriever, row.question, k=k, abstain_threshold=abstain_threshold)
@@ -97,20 +97,22 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
         if row.expect_abstain:
             continue
         retrieved_docs = {h.chunk.doc_id for h in retriever.search(row.question, k=k)}
-        if any(g in retrieved_docs for g in row.gold_doc_ids):
-            recall_hits += 1
+        recall_scores.append(
+            sum(gold_id in retrieved_docs for gold_id in row.gold_doc_ids) / len(row.gold_doc_ids)
+        )
         if ans.citations and ans.citations[0].doc_id in row.gold_doc_ids:
             citation_hits += 1
         grep_docs = grep_baseline(retriever.chunks, row.question)
-        if any(g in grep_docs for g in row.gold_doc_ids):
-            grep_hits += 1
+        grep_scores.append(
+            sum(gold_id in grep_docs for gold_id in row.gold_doc_ids) / len(row.gold_doc_ids)
+        )
 
     n = len(rows)
     n_answerable = sum(1 for r in rows if not r.expect_abstain)
     return EvalReport(
         n=n,
-        recall_at_k=recall_hits / n_answerable if n_answerable else 1.0,
+        recall_at_k=sum(recall_scores) / n_answerable if n_answerable else 1.0,
         citation_hit_rate=citation_hits / n_answerable if n_answerable else 1.0,
         abstain_accuracy=abstain_correct / n if n else 1.0,
-        grep_recall=grep_hits / n_answerable if n_answerable else 1.0,
+        grep_recall=sum(grep_scores) / n_answerable if n_answerable else 1.0,
     )
