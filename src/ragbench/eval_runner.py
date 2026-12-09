@@ -24,10 +24,10 @@ class EvalRow:
 @dataclass
 class EvalReport:
     n: int
-    recall_at_k: float
-    citation_hit_rate: float
+    recall_at_k: float | None
+    citation_hit_rate: float | None
     abstain_accuracy: float
-    grep_recall: float
+    grep_recall: float | None
 
 
 def load_golden(path: Path | None = None) -> list[EvalRow]:
@@ -111,8 +111,8 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
     n_answerable = sum(1 for r in rows if not r.expect_abstain)
     return EvalReport(
         n=n,
-        recall_at_k=sum(recall_scores) / n_answerable if n_answerable else 1.0,
-        citation_hit_rate=citation_hits / n_answerable if n_answerable else 1.0,
+        recall_at_k=sum(recall_scores) / n_answerable if n_answerable else None,
+        citation_hit_rate=citation_hits / n_answerable if n_answerable else None,
         abstain_accuracy=abstain_correct / n if n else 1.0,
-        grep_recall=sum(grep_scores) / n_answerable if n_answerable else 1.0,
+        grep_recall=sum(grep_scores) / n_answerable if n_answerable else None,
     )

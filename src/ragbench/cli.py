@@ -33,14 +33,22 @@ def main(argv: list[str] | None = None) -> None:
         json.dumps(
             {
                 "n": report.n,
-                "recall_at_k": round(report.recall_at_k, 4),
-                "citation_hit_rate": round(report.citation_hit_rate, 4),
+                "recall_at_k": round(report.recall_at_k, 4)
+                if report.recall_at_k is not None
+                else None,
+                "citation_hit_rate": round(report.citation_hit_rate, 4)
+                if report.citation_hit_rate is not None
+                else None,
                 "abstain_accuracy": round(report.abstain_accuracy, 4),
-                "grep_recall": round(report.grep_recall, 4),
+                "grep_recall": round(report.grep_recall, 4)
+                if report.grep_recall is not None
+                else None,
             },
             indent=2,
         )
     )
+    if report.citation_hit_rate is None:
+        raise SystemExit("citation_hit_rate is undefined: golden set has no answerable questions")
     if report.citation_hit_rate < args.fail_below:
         raise SystemExit(f"citation_hit_rate {report.citation_hit_rate} < {args.fail_below}")
 

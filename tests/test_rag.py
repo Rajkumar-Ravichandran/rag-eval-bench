@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ragbench.eval_runner import EvalRow, load_golden, run_eval
+from ragbench.eval_runner import EvalReport, EvalRow, load_golden, run_eval
 from ragbench.rag import Answer, _enough_overlap, answer_question
 from ragbench.retriever import BM25Retriever
 
@@ -74,6 +74,34 @@ def test_abstain_accuracy_penalizes_abstaining_on_answerable_questions(monkeypat
     report = run_eval()
 
     assert report.abstain_accuracy == pytest.approx(0.2)
+
+
+def test_abstention_only_eval_marks_retrieval_metrics_undefined(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "ragbench.eval_runner.load_golden",
+        lambda: [EvalRow("abstain", "weather on Mars tomorrow", [], expect_abstain=True)],
+    )
+
+    report = run_eval()
+
+    assert report.recall_at_k is None
+    assert report.citation_hit_rate is None
+    assert report.grep_recall is None
+    assert report.abstain_accuracy == 1.0
+
+
+def test_cli_fails_gate_when_citation_rate_is_undefined(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        "ragbench.cli.run_eval",
+        lambda **_kwargs: EvalReport(1, None, None, 1.0, None),
+    )
+
+    with pytest.raises(SystemExit, match="citation_hit_rate is undefined"):
+        from ragbench.cli import main
+
+        main(["eval"])
+
+    assert '"citation_hit_rate": null' in capsys.readouterr().out
 
 
 def test_recall_counts_each_relevant_document(monkeypatch) -> None:
