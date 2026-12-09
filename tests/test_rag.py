@@ -104,6 +104,19 @@ def test_cli_fails_gate_when_citation_rate_is_undefined(monkeypatch, capsys) -> 
     assert '"citation_hit_rate": null' in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("threshold", ["nan", "inf", "-0.1", "1.1"])
+def test_cli_rejects_invalid_citation_threshold_before_evaluation(monkeypatch, threshold) -> None:
+    def unexpected_eval(**_kwargs):
+        pytest.fail("evaluation should not run with an invalid threshold")
+
+    monkeypatch.setattr("ragbench.cli.run_eval", unexpected_eval)
+
+    from ragbench.cli import main
+
+    with pytest.raises(SystemExit, match="2"):
+        main(["eval", "--fail-below", threshold])
+
+
 def test_recall_counts_each_relevant_document(monkeypatch) -> None:
     class OneDocRetriever:
         chunks = (

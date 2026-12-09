@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 
 from ragbench.eval_runner import run_eval
 from ragbench.rag import answer_question
@@ -27,6 +28,9 @@ def main(argv: list[str] | None = None) -> None:
         ans = answer_question(retriever, args.question)
         print(json.dumps(ans.__dict__, default=lambda o: o.__dict__, indent=2))
         return
+
+    if not math.isfinite(args.fail_below) or not 0 <= args.fail_below <= 1:
+        parser.error("--fail-below must be a finite number between 0 and 1")
 
     report = run_eval(k=args.k)
     print(
