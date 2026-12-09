@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from ragbench.corpus import tokenize_for_bm25
@@ -69,6 +70,15 @@ def answer_question(
     k: int = 3,
     abstain_threshold: float = 1.2,
 ) -> Answer:
+    if isinstance(k, bool) or not isinstance(k, int) or k <= 0:
+        raise ValueError("k must be a positive integer")
+    if (
+        isinstance(abstain_threshold, bool)
+        or not isinstance(abstain_threshold, (int, float))
+        or not math.isfinite(abstain_threshold)
+        or abstain_threshold < 0
+    ):
+        raise ValueError("abstain_threshold must be a finite non-negative number")
     hits = retriever.search(question, k=k)
     if not hits:
         return Answer(

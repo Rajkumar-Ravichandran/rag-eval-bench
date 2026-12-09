@@ -36,6 +36,20 @@ def test_abstain_off_corpus() -> None:
     assert ans.abstain
 
 
+@pytest.mark.parametrize("threshold", [float("nan"), float("inf"), -0.1, True])
+def test_answer_question_rejects_invalid_abstain_threshold(threshold) -> None:
+    with pytest.raises(ValueError, match="abstain_threshold must be a finite non-negative number"):
+        answer_question(
+            BM25Retriever(), "Enterprise plan monthly price", abstain_threshold=threshold
+        )
+
+
+@pytest.mark.parametrize("k", [0, -1, 1.5, True])
+def test_answer_question_rejects_invalid_result_count(k) -> None:
+    with pytest.raises(ValueError, match="k must be a positive integer"):
+        answer_question(BM25Retriever(), "Enterprise plan monthly price", k=k)
+
+
 def test_overlap_gate_requires_exact_tokens() -> None:
     assert not _enough_overlap("rate latency quota", "SLA: latency and corporate benefits")
 
