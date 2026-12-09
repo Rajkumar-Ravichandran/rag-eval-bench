@@ -18,15 +18,17 @@ class Hit:
 
 class BM25Retriever:
     def __init__(self, chunks: list[Chunk] | None = None) -> None:
-        self._chunks = chunks or load_chunks()
+        self._chunks = load_chunks() if chunks is None else chunks
         corpus_tokens = [tokenize_for_bm25(c.text) for c in self._chunks]
-        self._bm25 = BM25Okapi(corpus_tokens)
+        self._bm25 = BM25Okapi(corpus_tokens) if corpus_tokens else None
 
     @property
     def chunks(self) -> list[Chunk]:
         return self._chunks
 
     def search(self, query: str, k: int = 5) -> list[Hit]:
+        if not self._chunks or self._bm25 is None or k <= 0:
+            return []
         tokens = tokenize_for_bm25(query)
         scores = self._bm25.get_scores(tokens)
         ranked = sorted(enumerate(scores), key=lambda x: x[1], reverse=True)[:k]

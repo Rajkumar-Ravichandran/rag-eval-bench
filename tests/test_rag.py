@@ -22,3 +22,10 @@ def test_eval_meets_bar() -> None:
     assert report.recall_at_k >= 0.85
     assert report.citation_hit_rate >= 0.75
     assert report.abstain_accuracy >= 1.0
+
+
+def test_retriever_preserves_explicit_empty_corpus() -> None:
+    retriever = BM25Retriever([])
+
+    assert retriever.chunks == []
+    assert retriever.search("anything") == []
