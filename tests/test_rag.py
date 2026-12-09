@@ -1,6 +1,6 @@
 import pytest
 
-from ragbench.eval_runner import run_eval
+from ragbench.eval_runner import load_golden, run_eval
 from ragbench.rag import Answer, _enough_overlap, answer_question
 from ragbench.retriever import BM25Retriever
 
@@ -79,3 +79,37 @@ def test_retriever_preserves_explicit_empty_corpus() -> None:
 
     assert retriever.chunks == []
     assert retriever.search("anything") == []
+
+
+def test_golden_loader_rejects_string_abstain_flags(tmp_path) -> None:
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(
+        '{"id":"q1","question":"Question?","gold_doc_ids":[],"expect_abstain":"false"}\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(TypeError, match="expect_abstain.*boolean"):
+        load_golden(golden)
+
+
+def test_golden_loader_rejects_duplicate_ids_and_missing_answerable_gold(tmp_path) -> None:
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(
+        '{"id":"q1","question":"Question?","gold_doc_ids":["doc"]}\n'
+        '{"id":"q1","question":"Another question?","gold_doc_ids":["doc"]}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate golden set id"):
+        load_golden(golden)
+
+    golden.write_text('{"id":"q2","question":"Question?","gold_doc_ids":[]}\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="needs at least one gold document"):
+        load_golden(golden)
+
+
+def test_golden_loader_rejects_empty_sets(tmp_path) -> None:
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text("\n  \n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="golden set must contain at least one row"):
+        load_golden(golden)

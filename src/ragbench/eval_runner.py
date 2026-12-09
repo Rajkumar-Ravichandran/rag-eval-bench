@@ -33,18 +33,53 @@ class EvalReport:
 def load_golden(path: Path | None = None) -> list[EvalRow]:
     p = path or GOLDEN
     rows: list[EvalRow] = []
-    for line in p.read_text(encoding="utf-8").splitlines():
+    seen_ids: set[str] = set()
+    for line_number, line in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1):
         if not line.strip():
             continue
-        obj = json.loads(line)
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"invalid JSON in golden set line {line_number}") from exc
+        if not isinstance(obj, dict):
+            raise TypeError(f"golden set line {line_number} must contain a JSON object")
+
+        row_id = obj.get("id")
+        question = obj.get("question")
+        gold_doc_ids = obj.get("gold_doc_ids")
+        expect_abstain = obj.get("expect_abstain", False)
+        if not isinstance(row_id, str) or not row_id.strip():
+            raise ValueError(f"golden set line {line_number} needs a non-empty string id")
+        if row_id in seen_ids:
+            raise ValueError(f"duplicate golden set id {row_id!r} on line {line_number}")
+        if not isinstance(question, str) or not question.strip():
+            raise ValueError(f"golden set line {line_number} needs a non-empty string question")
+        if not isinstance(gold_doc_ids, list) or any(
+            not isinstance(doc_id, str) or not doc_id.strip() for doc_id in gold_doc_ids
+        ):
+            raise ValueError(
+                f"gold_doc_ids on line {line_number} must be a list of non-empty strings"
+            )
+        if len(gold_doc_ids) != len(set(gold_doc_ids)):
+            raise ValueError(f"gold_doc_ids on line {line_number} must not contain duplicates")
+        if not isinstance(expect_abstain, bool):
+            raise TypeError(f"expect_abstain on line {line_number} must be a boolean")
+        if not expect_abstain and not gold_doc_ids:
+            raise ValueError(
+                f"answerable golden set row {row_id!r} needs at least one gold document"
+            )
+
+        seen_ids.add(row_id)
         rows.append(
             EvalRow(
-                id=obj["id"],
-                question=obj["question"],
-                gold_doc_ids=obj["gold_doc_ids"],
-                expect_abstain=bool(obj.get("expect_abstain", False)),
+                id=row_id,
+                question=question,
+                gold_doc_ids=gold_doc_ids,
+                expect_abstain=expect_abstain,
             )
         )
+    if not rows:
+        raise ValueError("golden set must contain at least one row")
     return rows
 
 
