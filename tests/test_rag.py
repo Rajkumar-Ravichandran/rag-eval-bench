@@ -106,7 +106,10 @@ def test_cli_fails_gate_when_citation_rate_is_undefined(monkeypatch, capsys) -> 
 
 def test_recall_counts_each_relevant_document(monkeypatch) -> None:
     class OneDocRetriever:
-        chunks = ()
+        chunks = (
+            SimpleNamespace(doc_id="doc-a"),
+            SimpleNamespace(doc_id="doc-b"),
+        )
 
         def search(self, _question, k):
             return [SimpleNamespace(chunk=SimpleNamespace(doc_id="doc-a"))]
@@ -128,6 +131,20 @@ def test_recall_counts_each_relevant_document(monkeypatch) -> None:
 
     assert report.recall_at_k == pytest.approx(0.5)
     assert report.grep_recall == pytest.approx(0.5)
+
+
+def test_eval_rejects_golden_rows_with_unknown_corpus_documents(monkeypatch) -> None:
+    class RetrieverWithOneDocument:
+        chunks = (SimpleNamespace(doc_id="known-doc"),)
+
+    monkeypatch.setattr("ragbench.eval_runner.BM25Retriever", RetrieverWithOneDocument)
+    monkeypatch.setattr(
+        "ragbench.eval_runner.load_golden",
+        lambda: [EvalRow("stale-reference", "question", ["missing-doc"])],
+    )
+
+    with pytest.raises(ValueError, match="stale-reference.*missing-doc"):
+        run_eval()
 
 
 def test_retriever_preserves_explicit_empty_corpus() -> None:

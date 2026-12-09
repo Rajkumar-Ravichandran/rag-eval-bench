@@ -86,6 +86,15 @@ def load_golden(path: Path | None = None) -> list[EvalRow]:
 def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
     retriever = BM25Retriever()
     rows = load_golden()
+    corpus_doc_ids = {chunk.doc_id for chunk in retriever.chunks}
+    for row in rows:
+        unknown_doc_ids = sorted(set(row.gold_doc_ids) - corpus_doc_ids)
+        if unknown_doc_ids:
+            raise ValueError(
+                f"golden set row {row.id!r} references unknown corpus document IDs: "
+                f"{', '.join(unknown_doc_ids)}"
+            )
+
     recall_scores: list[float] = []
     citation_hits = 0
     abstain_correct = 0
