@@ -53,13 +53,13 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
     rows = load_golden()
     recall_hits = 0
     citation_hits = 0
-    abstain_ok = 0
+    abstain_correct = 0
     grep_hits = 0
 
     for row in rows:
         ans = answer_question(retriever, row.question, k=k, abstain_threshold=abstain_threshold)
+        abstain_correct += int(ans.abstain == row.expect_abstain)
         if row.expect_abstain:
-            abstain_ok += int(ans.abstain)
             continue
         retrieved_docs = {h.chunk.doc_id for h in retriever.search(row.question, k=k)}
         if any(g in retrieved_docs for g in row.gold_doc_ids):
@@ -72,11 +72,10 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
 
     n = len(rows)
     n_answerable = sum(1 for r in rows if not r.expect_abstain)
-    n_abstain = n - n_answerable
     return EvalReport(
         n=n,
         recall_at_k=recall_hits / n_answerable if n_answerable else 1.0,
         citation_hit_rate=citation_hits / n_answerable if n_answerable else 1.0,
-        abstain_accuracy=abstain_ok / n_abstain if n_abstain else 1.0,
+        abstain_accuracy=abstain_correct / n if n else 1.0,
         grep_recall=grep_hits / n_answerable if n_answerable else 1.0,
     )

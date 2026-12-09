@@ -1,7 +1,7 @@
 import pytest
 
 from ragbench.eval_runner import run_eval
-from ragbench.rag import _enough_overlap, answer_question
+from ragbench.rag import Answer, _enough_overlap, answer_question
 from ragbench.retriever import BM25Retriever
 
 
@@ -45,6 +45,19 @@ def test_eval_meets_bar() -> None:
     assert report.recall_at_k >= 0.85
     assert report.citation_hit_rate >= 0.75
     assert report.abstain_accuracy >= 1.0
+
+
+def test_abstain_accuracy_penalizes_abstaining_on_answerable_questions(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "ragbench.eval_runner.answer_question",
+        lambda _retriever, question, **_kwargs: Answer(
+            question=question, text=None, citations=[], abstain=True
+        ),
+    )
+
+    report = run_eval()
+
+    assert report.abstain_accuracy == pytest.approx(0.2)
 
 
 def test_retriever_preserves_explicit_empty_corpus() -> None:
