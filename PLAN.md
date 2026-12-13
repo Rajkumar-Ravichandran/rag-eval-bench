@@ -4,7 +4,7 @@
 
 **Goal:** Fixed corpus + BM25 retrieval + extractive answers with **citation doc ids**; golden eval for recall@k, citation accuracy, and abstain behavior.
 
-**Architecture:** Package `ragbench` loads `data/corpus/*.md` into chunks, indexes with BM25, answers via top chunk. `eval/golden.jsonl` drives `ragbench eval`. Optional compare to keyword grep baseline.
+**Architecture:** Package `ragbench` loads `data/corpus/*.md` into chunks, indexes with BM25, answers via top chunk. `eval/golden.jsonl` drives `ragbench eval`. Optional compare to a top-k keyword-overlap baseline.
 
 **Tech Stack:** Python 3.11+, rank-bm25, pydantic, pyyaml, pytest, ruff.
 
@@ -34,5 +34,5 @@
 
 ## Task 4 — Docs
 
-- [x] README, CASE_STUDY with grep vs RAG numbers
+- [x] README, CASE_STUDY with BM25 and keyword-overlap evaluation results
 - [ ] Wave 1.1: LLM backend behind same eval interface

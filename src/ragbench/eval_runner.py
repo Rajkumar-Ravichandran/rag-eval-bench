@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from ragbench.rag import answer_question, grep_baseline
+from ragbench.rag import answer_question, keyword_overlap_baseline
 from ragbench.retriever import BM25Retriever
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,7 +27,7 @@ class EvalReport:
     recall_at_k: float | None
     citation_hit_rate: float | None
     abstain_accuracy: float
-    grep_recall: float | None
+    keyword_overlap_recall: float | None
 
 
 def load_golden(path: Path | None = None) -> list[EvalRow]:
@@ -99,7 +99,7 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
     recall_scores: list[float] = []
     citation_hits = 0
     abstain_correct = 0
-    grep_scores: list[float] = []
+    keyword_overlap_scores: list[float] = []
 
     for row in rows:
         ans = answer_question(retriever, row.question, k=k, abstain_threshold=abstain_threshold)
@@ -112,9 +112,9 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
         )
         if ans.citations and ans.citations[0].doc_id in row.gold_doc_ids:
             citation_hits += 1
-        grep_docs = grep_baseline(retriever.chunks, row.question)
-        grep_scores.append(
-            sum(gold_id in grep_docs for gold_id in row.gold_doc_ids) / len(row.gold_doc_ids)
+        keyword_docs = keyword_overlap_baseline(retriever.chunks, row.question, k=k)
+        keyword_overlap_scores.append(
+            sum(gold_id in keyword_docs for gold_id in row.gold_doc_ids) / len(row.gold_doc_ids)
         )
 
     n = len(rows)
@@ -124,5 +124,7 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
         recall_at_k=sum(recall_scores) / n_answerable if n_answerable else None,
         citation_hit_rate=citation_hits / n_answerable if n_answerable else None,
         abstain_accuracy=abstain_correct / n if n else 1.0,
-        grep_recall=sum(grep_scores) / n_answerable if n_answerable else None,
+        keyword_overlap_recall=(
+            sum(keyword_overlap_scores) / n_answerable if n_answerable else None
+        ),
     )

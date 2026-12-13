@@ -40,8 +40,8 @@ def main(argv: list[str] | None = None) -> None:
                 if report.citation_hit_rate is not None
                 else None,
                 "abstain_accuracy": round(report.abstain_accuracy, 4),
-                "grep_recall": round(report.grep_recall, 4)
-                if report.grep_recall is not None
+                "keyword_overlap_recall": round(report.keyword_overlap_recall, 4)
+                if report.keyword_overlap_recall is not None
                 else None,
             },
             indent=2,
