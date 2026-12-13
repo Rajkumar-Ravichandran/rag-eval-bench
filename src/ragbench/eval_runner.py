@@ -50,6 +50,7 @@ def load_golden(path: Path | None = None) -> list[EvalRow]:
         expect_abstain = obj.get("expect_abstain", False)
         if not isinstance(row_id, str) or not row_id.strip():
             raise ValueError(f"golden set line {line_number} needs a non-empty string id")
+        row_id = row_id.strip()
         if row_id in seen_ids:
             raise ValueError(f"duplicate golden set id {row_id!r} on line {line_number}")
         if not isinstance(question, str) or not question.strip():

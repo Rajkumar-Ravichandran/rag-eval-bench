@@ -184,6 +184,14 @@ def test_golden_loader_rejects_duplicate_ids_and_missing_answerable_gold(tmp_pat
     with pytest.raises(ValueError, match="duplicate golden set id"):
         load_golden(golden)
 
+    golden.write_text(
+        '{"id":"q2","question":"Question?","gold_doc_ids":["doc"]}\n'
+        '{"id":" q2 ","question":"Another question?","gold_doc_ids":["doc"]}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate golden set id 'q2'"):
+        load_golden(golden)
+
     golden.write_text('{"id":"q2","question":"Question?","gold_doc_ids":[]}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="needs at least one gold document"):
         load_golden(golden)
