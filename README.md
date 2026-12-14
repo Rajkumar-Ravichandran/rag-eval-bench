@@ -2,6 +2,8 @@
 
 Fixed corpus **RAG** with **BM25**, extractive answers, citation doc ids, and a golden eval harness.
 
+Requires Python 3.13 or newer. The current test environment uses Python 3.15.3.
+
 ## Quick start
 
 ```bash
