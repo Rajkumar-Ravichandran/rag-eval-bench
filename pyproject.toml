@@ -3,7 +3,7 @@ name = "rag-eval-bench"
 version = "0.1.0"
 description = "BM25 RAG with citation eval on a fixed corpus."
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 license = { text = "MIT" }
 dependencies = [
   "rank-bm25>=0.2",
@@ -29,7 +29,7 @@ packages = ["src/ragbench"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py313"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
