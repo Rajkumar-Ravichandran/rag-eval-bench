@@ -28,4 +28,11 @@ Synonym drift hurts BM25. Eval will fail if corpus and gold set diverge.
 
 See [PLAN.md](PLAN.md) and [CASE_STUDY.md](CASE_STUDY.md).
 
+## Related repos
+
+- **[agent-evals-lab](https://github.com/Rajkumar-Ravichandran/agent-evals-lab)** — full twelve-stage agent eval curriculum (this repo = **Stage 1 RAG**).
+- **[TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench)** — OTLP trace regression gates (**stages 2 & 6**).
+
+Hub: [PORTFOLIO.md](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/PORTFOLIO.md).
+
 MIT License.
