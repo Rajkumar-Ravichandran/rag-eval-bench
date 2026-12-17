@@ -30,9 +30,9 @@ See [PLAN.md](PLAN.md) and [CASE_STUDY.md](CASE_STUDY.md).
 
 ## Related repos
 
-- **[agent-evals-lab](../../agent-evals-lab)** — full twelve-stage agent eval curriculum; this repo covers **Stage 1 (RAG gold + metrics)**; general Q&A golden data is in `stages/s01_golden_dataset`.
-- **[TraceBench](../../TraceBench)** — OTLP trace regression gates (**stages 2 & 6**).
+- **[agent-evals-lab](https://github.com/Rajkumar-Ravichandran/agent-evals-lab)** — full twelve-stage agent eval curriculum; this repo covers **Stage 1 (RAG gold + metrics)**; general Q&A golden data is in `stages/s01_golden_dataset`.
+- **[TraceBench](https://github.com/Rajkumar-Ravichandran/TraceBench)** — OTLP trace regression gates (**stages 2 & 6**).
 
-Portfolio hub: [agent-evals-lab/PORTFOLIO.md](../../agent-evals-lab/PORTFOLIO.md).
+Portfolio hub: [agent-evals-lab/PORTFOLIO.md](https://github.com/Rajkumar-Ravichandran/agent-evals-lab/blob/main/PORTFOLIO.md).
 
 MIT License.
