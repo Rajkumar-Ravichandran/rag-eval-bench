@@ -64,6 +64,18 @@ def main(argv: list[str] | None = None) -> None:
                 "keyword_overlap_recall": round(report.keyword_overlap_recall, 4)
                 if report.keyword_overlap_recall is not None
                 else None,
+                "cases": [
+                    {
+                        **case.__dict__,
+                        "recall_at_k": round(case.recall_at_k, 4)
+                        if case.recall_at_k is not None
+                        else None,
+                        "keyword_overlap_recall": round(case.keyword_overlap_recall, 4)
+                        if case.keyword_overlap_recall is not None
+                        else None,
+                    }
+                    for case in report.cases
+                ],
             },
             indent=2,
         )

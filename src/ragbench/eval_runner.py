@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ragbench.rag import answer_question, keyword_overlap_baseline
@@ -22,12 +22,27 @@ class EvalRow:
 
 
 @dataclass
+class EvalCase:
+    id: str
+    expected_abstain: bool
+    abstained: bool
+    abstain_correct: bool
+    gold_doc_ids: list[str]
+    retrieved_doc_ids: list[str]
+    citation_doc_id: str | None
+    recall_at_k: float | None
+    citation_hit: bool | None
+    keyword_overlap_recall: float | None
+
+
+@dataclass
 class EvalReport:
     n: int
     recall_at_k: float | None
     citation_hit_rate: float | None
     abstain_accuracy: float
     keyword_overlap_recall: float | None
+    cases: list[EvalCase] = field(default_factory=list)
 
 
 def load_golden(path: Path | None = None) -> list[EvalRow]:
@@ -100,21 +115,42 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
     citation_hits = 0
     abstain_correct = 0
     keyword_overlap_scores: list[float] = []
+    cases: list[EvalCase] = []
 
     for row in rows:
         ans = answer_question(retriever, row.question, k=k, abstain_threshold=abstain_threshold)
-        abstain_correct += int(ans.abstain == row.expect_abstain)
-        if row.expect_abstain:
-            continue
         retrieved_docs = {h.chunk.doc_id for h in retriever.search(row.question, k=k)}
-        recall_scores.append(
-            sum(gold_id in retrieved_docs for gold_id in row.gold_doc_ids) / len(row.gold_doc_ids)
-        )
-        if ans.citations and ans.citations[0].doc_id in row.gold_doc_ids:
-            citation_hits += 1
-        keyword_docs = keyword_overlap_baseline(retriever.chunks, row.question, k=k)
-        keyword_overlap_scores.append(
-            sum(gold_id in keyword_docs for gold_id in row.gold_doc_ids) / len(row.gold_doc_ids)
+        abstain_is_correct = ans.abstain == row.expect_abstain
+        abstain_correct += int(abstain_is_correct)
+        citation_doc_id = ans.citations[0].doc_id if ans.citations else None
+        recall = None
+        citation_hit = None
+        keyword_recall = None
+        if not row.expect_abstain:
+            recall = sum(gold_id in retrieved_docs for gold_id in row.gold_doc_ids) / len(
+                row.gold_doc_ids
+            )
+            citation_hit = citation_doc_id in row.gold_doc_ids
+            citation_hits += int(citation_hit)
+            keyword_docs = keyword_overlap_baseline(retriever.chunks, row.question, k=k)
+            keyword_recall = sum(gold_id in keyword_docs for gold_id in row.gold_doc_ids) / len(
+                row.gold_doc_ids
+            )
+            recall_scores.append(recall)
+            keyword_overlap_scores.append(keyword_recall)
+        cases.append(
+            EvalCase(
+                id=row.id,
+                expected_abstain=row.expect_abstain,
+                abstained=ans.abstain,
+                abstain_correct=abstain_is_correct,
+                gold_doc_ids=row.gold_doc_ids,
+                retrieved_doc_ids=sorted(retrieved_docs),
+                citation_doc_id=citation_doc_id,
+                recall_at_k=recall,
+                citation_hit=citation_hit,
+                keyword_overlap_recall=keyword_recall,
+            )
         )
 
     n = len(rows)
@@ -127,4 +163,5 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
         keyword_overlap_recall=(
             sum(keyword_overlap_scores) / n_answerable if n_answerable else None
         ),
+        cases=cases,
     )
