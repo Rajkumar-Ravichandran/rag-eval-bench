@@ -62,6 +62,18 @@ def test_eval_meets_bar() -> None:
     assert report.citation_hit_rate >= 0.75
     assert report.abstain_accuracy >= 1.0
     assert report.keyword_overlap_recall >= 0.85
+    assert len(report.cases) == report.n
+    answerable = next(case for case in report.cases if case.id == "enterprise_price")
+    assert answerable.gold_doc_ids == ["pricing"]
+    assert "pricing" in answerable.retrieved_doc_ids
+    assert answerable.citation_doc_id == "pricing"
+    assert answerable.recall_at_k == 1.0
+    assert answerable.citation_hit is True
+    abstention = next(case for case in report.cases if case.id == "abstain_nonsense")
+    assert abstention.expected_abstain is True
+    assert abstention.abstain_correct is True
+    assert abstention.recall_at_k is None
+    assert abstention.citation_hit is None
 
 
 def test_keyword_overlap_baseline_uses_the_same_cutoff() -> None:
