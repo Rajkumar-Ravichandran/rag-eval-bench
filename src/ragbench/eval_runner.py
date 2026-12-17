@@ -61,6 +61,7 @@ def load_golden(path: Path | None = None) -> list[EvalRow]:
             raise ValueError(
                 f"gold_doc_ids on line {line_number} must be a list of non-empty strings"
             )
+        gold_doc_ids = [doc_id.strip() for doc_id in gold_doc_ids]
         if len(gold_doc_ids) != len(set(gold_doc_ids)):
             raise ValueError(f"gold_doc_ids on line {line_number} must not contain duplicates")
         if not isinstance(expect_abstain, bool):
@@ -74,7 +75,7 @@ def load_golden(path: Path | None = None) -> list[EvalRow]:
         rows.append(
             EvalRow(
                 id=row_id,
-                question=question,
+                question=question.strip(),
                 gold_doc_ids=gold_doc_ids,
                 expect_abstain=expect_abstain,
             )

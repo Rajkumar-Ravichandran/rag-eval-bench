@@ -221,3 +221,27 @@ def test_golden_loader_rejects_empty_sets(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="golden set must contain at least one row"):
         load_golden(golden)
+
+
+def test_golden_loader_normalizes_document_ids_and_question_edges(tmp_path) -> None:
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(
+        '{"id":"q1","question":"  How much?  ","gold_doc_ids":[" pricing "]}\n',
+        encoding="utf-8",
+    )
+
+    [row] = load_golden(golden)
+
+    assert row.question == "How much?"
+    assert row.gold_doc_ids == ["pricing"]
+
+
+def test_golden_loader_rejects_document_ids_duplicated_after_trim(tmp_path) -> None:
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(
+        '{"id":"q1","question":"Question?","gold_doc_ids":["doc", " doc "]}\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="must not contain duplicates"):
+        load_golden(golden)
