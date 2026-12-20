@@ -108,15 +108,19 @@ def answer_question(
     )
 
 
-def grep_baseline(chunks: list, query: str) -> list[str]:
-    """Naive substring match baseline (case-insensitive)."""
-    q = query.lower()
-    tokens = [t for t in q.split() if len(t) > 3]
-    if not tokens:
+def keyword_overlap_baseline(chunks: list, query: str, *, k: int = 5) -> list[str]:
+    """Return the top-k documents ranked by normalized keyword overlap."""
+    if isinstance(k, bool) or not isinstance(k, int) or k <= 0:
+        raise ValueError("k must be a positive integer")
+    query_tokens = set(_content_tokens(query))
+    if not query_tokens:
         return []
-    hits = []
+
+    document_tokens: dict[str, set[str]] = {}
     for c in chunks:
-        low = c.text.lower()
-        if all(t in low for t in tokens[:3]):
-            hits.append(c.doc_id)
-    return list(dict.fromkeys(hits))
+        document_tokens.setdefault(c.doc_id, set()).update(tokenize_for_bm25(c.text))
+    ranked = sorted(
+        ((doc_id, len(query_tokens & tokens)) for doc_id, tokens in document_tokens.items()),
+        key=lambda item: (-item[1], item[0]),
+    )
+    return [doc_id for doc_id, overlap in ranked[:k] if overlap]

@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from ragbench.eval_runner import EvalReport, EvalRow, load_golden, run_eval
-from ragbench.rag import Answer, _enough_overlap, answer_question
+from ragbench.rag import Answer, _enough_overlap, answer_question, keyword_overlap_baseline
 from ragbench.retriever import BM25Retriever
 
 
@@ -61,6 +61,33 @@ def test_eval_meets_bar() -> None:
     assert report.recall_at_k >= 0.85
     assert report.citation_hit_rate >= 0.75
     assert report.abstain_accuracy >= 1.0
+    assert report.keyword_overlap_recall >= 0.85
+    assert len(report.cases) == report.n
+    answerable = next(case for case in report.cases if case.id == "enterprise_price")
+    assert answerable.gold_doc_ids == ["pricing"]
+    assert "pricing" in answerable.retrieved_doc_ids
+    assert answerable.citation_doc_id == "pricing"
+    assert answerable.recall_at_k == 1.0
+    assert answerable.citation_hit is True
+    abstention = next(case for case in report.cases if case.id == "abstain_nonsense")
+    assert abstention.expected_abstain is True
+    assert abstention.abstain_correct is True
+    assert abstention.recall_at_k is None
+    assert abstention.citation_hit is None
+
+
+def test_keyword_overlap_baseline_uses_the_same_cutoff() -> None:
+    retriever = BM25Retriever()
+
+    assert keyword_overlap_baseline(
+        retriever.chunks, "How much does the enterprise plan cost per month?", k=1
+    ) == ["pricing"]
+
+
+@pytest.mark.parametrize("k", [0, -1, 1.5, True])
+def test_keyword_overlap_baseline_rejects_invalid_result_count(k) -> None:
+    with pytest.raises(ValueError, match="k must be a positive integer"):
+        keyword_overlap_baseline(BM25Retriever().chunks, "enterprise pricing", k=k)
 
 
 def test_abstain_accuracy_penalizes_abstaining_on_answerable_questions(monkeypatch) -> None:
@@ -86,7 +113,7 @@ def test_abstention_only_eval_marks_retrieval_metrics_undefined(monkeypatch) -> 
 
     assert report.recall_at_k is None
     assert report.citation_hit_rate is None
-    assert report.grep_recall is None
+    assert report.keyword_overlap_recall is None
     assert report.abstain_accuracy == 1.0
 
 
@@ -125,12 +152,15 @@ def test_recall_counts_each_relevant_document(monkeypatch) -> None:
             question=question, text="answer", citations=[], abstain=False
         ),
     )
-    monkeypatch.setattr("ragbench.eval_runner.grep_baseline", lambda _chunks, _question: ["doc-a"])
+    monkeypatch.setattr(
+        "ragbench.eval_runner.keyword_overlap_baseline",
+        lambda _chunks, _question, k=5: ["doc-a"],
+    )
 
     report = run_eval()
 
     assert report.recall_at_k == pytest.approx(0.5)
-    assert report.grep_recall == pytest.approx(0.5)
+    assert report.keyword_overlap_recall == pytest.approx(0.5)
 
 
 def test_eval_rejects_golden_rows_with_unknown_corpus_documents(monkeypatch) -> None:
@@ -182,6 +212,14 @@ def test_golden_loader_rejects_duplicate_ids_and_missing_answerable_gold(tmp_pat
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="duplicate golden set id"):
+        load_golden(golden)
+
+    golden.write_text(
+        '{"id":"q2","question":"Question?","gold_doc_ids":["doc"]}\n'
+        '{"id":" q2 ","question":"Another question?","gold_doc_ids":["doc"]}\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate golden set id 'q2'"):
         load_golden(golden)
 
     golden.write_text('{"id":"q2","question":"Question?","gold_doc_ids":[]}\n', encoding="utf-8")

@@ -4,10 +4,31 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 
 from ragbench.eval_runner import run_eval
 from ragbench.rag import answer_question
 from ragbench.retriever import BM25Retriever
+
+
+def _positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a positive integer") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return parsed
+
+
+def _probability(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a finite number between 0 and 1") from exc
+    if not math.isfinite(parsed) or not 0 <= parsed <= 1:
+        raise argparse.ArgumentTypeError("must be a finite number between 0 and 1")
+    return parsed
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -18,8 +39,8 @@ def main(argv: list[str] | None = None) -> None:
     ask.add_argument("question")
 
     ev = sub.add_parser("eval", help="Run golden eval")
-    ev.add_argument("--k", type=int, default=5)
-    ev.add_argument("--fail-below", type=float, default=0.75, help="Min citation_hit_rate")
+    ev.add_argument("--k", type=_positive_int, default=5)
+    ev.add_argument("--fail-below", type=_probability, default=0.75, help="Min citation_hit_rate")
 
     args = parser.parse_args(argv)
     if args.cmd == "ask":
@@ -40,9 +61,21 @@ def main(argv: list[str] | None = None) -> None:
                 if report.citation_hit_rate is not None
                 else None,
                 "abstain_accuracy": round(report.abstain_accuracy, 4),
-                "grep_recall": round(report.grep_recall, 4)
-                if report.grep_recall is not None
+                "keyword_overlap_recall": round(report.keyword_overlap_recall, 4)
+                if report.keyword_overlap_recall is not None
                 else None,
+                "cases": [
+                    {
+                        **case.__dict__,
+                        "recall_at_k": round(case.recall_at_k, 4)
+                        if case.recall_at_k is not None
+                        else None,
+                        "keyword_overlap_recall": round(case.keyword_overlap_recall, 4)
+                        if case.keyword_overlap_recall is not None
+                        else None,
+                    }
+                    for case in report.cases
+                ],
             },
             indent=2,
         )
