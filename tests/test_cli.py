@@ -9,9 +9,7 @@ def test_positive_int_accepts_positive_integer_strings(value: str, expected: int
 
 
 @pytest.mark.parametrize(("value", "expected"), [("0", 0.0), ("0.75", 0.75), ("1", 1.0)])
-def test_probability_accepts_values_in_closed_unit_interval(
-    value: str, expected: float
-) -> None:
+def test_probability_accepts_values_in_closed_unit_interval(value: str, expected: float) -> None:
     assert _probability(value) == expected
 
 

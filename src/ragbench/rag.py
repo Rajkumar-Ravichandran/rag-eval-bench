@@ -120,10 +120,7 @@ def keyword_overlap_baseline(chunks: list, query: str, *, k: int = 5) -> list[st
     for c in chunks:
         document_tokens.setdefault(c.doc_id, set()).update(tokenize_for_bm25(c.text))
     ranked = sorted(
-        (
-            (doc_id, len(query_tokens & tokens))
-            for doc_id, tokens in document_tokens.items()
-        ),
+        ((doc_id, len(query_tokens & tokens)) for doc_id, tokens in document_tokens.items()),
         key=lambda item: (-item[1], item[0]),
     )
     return [doc_id for doc_id, overlap in ranked[:k] if overlap]
