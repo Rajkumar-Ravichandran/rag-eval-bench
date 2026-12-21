@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ragbench.rag import answer_question, keyword_overlap_baseline
-from ragbench.retriever import BM25Retriever
+from ragbench.retriever import BM25Retriever, Retriever
 
 ROOT = Path(__file__).resolve().parents[2]
 GOLDEN = ROOT / "eval" / "golden.jsonl"
@@ -43,6 +43,20 @@ class EvalReport:
     abstain_accuracy: float
     keyword_overlap_recall: float | None
     cases: list[EvalCase] = field(default_factory=list)
+    retriever: str = "BM25Retriever"
+
+
+class _DuplicateJSONKeyError(ValueError):
+    pass
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJSONKeyError(f"duplicate key {key!r}")
+        result[key] = value
+    return result
 
 
 def load_golden(path: Path | None = None) -> list[EvalRow]:
@@ -53,7 +67,9 @@ def load_golden(path: Path | None = None) -> list[EvalRow]:
         if not line.strip():
             continue
         try:
-            obj = json.loads(line)
+            obj = json.loads(line, object_pairs_hook=_reject_duplicate_json_keys)
+        except _DuplicateJSONKeyError as exc:
+            raise ValueError(f"invalid JSON in golden set line {line_number}: {exc}") from exc
         except json.JSONDecodeError as exc:
             raise ValueError(f"invalid JSON in golden set line {line_number}") from exc
         if not isinstance(obj, dict):
@@ -99,9 +115,15 @@ def load_golden(path: Path | None = None) -> list[EvalRow]:
     return rows
 
 
-def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
-    retriever = BM25Retriever()
-    rows = load_golden()
+def run_eval(
+    k: int = 5,
+    abstain_threshold: float = 1.2,
+    *,
+    retriever: Retriever | None = None,
+    golden_path: Path | None = None,
+) -> EvalReport:
+    retriever = BM25Retriever() if retriever is None else retriever
+    rows = load_golden() if golden_path is None else load_golden(golden_path)
     corpus_doc_ids = {chunk.doc_id for chunk in retriever.chunks}
     for row in rows:
         unknown_doc_ids = sorted(set(row.gold_doc_ids) - corpus_doc_ids)
@@ -118,8 +140,15 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
     cases: list[EvalCase] = []
 
     for row in rows:
-        ans = answer_question(retriever, row.question, k=k, abstain_threshold=abstain_threshold)
-        retrieved_docs = {h.chunk.doc_id for h in retriever.search(row.question, k=k)}
+        hits = retriever.search(row.question, k=k)
+        ans = answer_question(
+            retriever,
+            row.question,
+            k=k,
+            abstain_threshold=abstain_threshold,
+            hits=hits,
+        )
+        retrieved_docs = {hit.chunk.doc_id for hit in hits}
         abstain_is_correct = ans.abstain == row.expect_abstain
         abstain_correct += int(abstain_is_correct)
         citation_doc_id = ans.citations[0].doc_id if ans.citations else None
@@ -164,4 +193,5 @@ def run_eval(k: int = 5, abstain_threshold: float = 1.2) -> EvalReport:
             sum(keyword_overlap_scores) / n_answerable if n_answerable else None
         ),
         cases=cases,
+        retriever=f"{type(retriever).__module__}.{type(retriever).__qualname__}",
     )

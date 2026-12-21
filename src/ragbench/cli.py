@@ -3,12 +3,30 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import math
+from pathlib import Path
 
 from ragbench.eval_runner import run_eval
 from ragbench.rag import answer_question
-from ragbench.retriever import BM25Retriever
+from ragbench.retriever import BM25Retriever, Retriever
+
+
+def _load_retriever(spec: str | None) -> Retriever | None:
+    if spec is None:
+        return None
+    module_name, separator, factory_name = spec.partition(":")
+    if not separator or not module_name or not factory_name:
+        raise ValueError("--retriever must use the form module:factory")
+    module = importlib.import_module(module_name)
+    factory = getattr(module, factory_name, None)
+    if not callable(factory):
+        raise TypeError(f"retriever factory is not callable: {spec}")
+    retriever = factory()
+    if not isinstance(retriever, Retriever):
+        raise TypeError("retriever factory must return an object with chunks and search()")
+    return retriever
 
 
 def _positive_int(value: str) -> int:
@@ -41,6 +59,11 @@ def main(argv: list[str] | None = None) -> None:
     ev = sub.add_parser("eval", help="Run golden eval")
     ev.add_argument("--k", type=_positive_int, default=5)
     ev.add_argument("--fail-below", type=_probability, default=0.75, help="Min citation_hit_rate")
+    ev.add_argument("--golden", type=Path, help="golden JSONL file (default: bundled set)")
+    ev.add_argument(
+        "--retriever",
+        help="local factory as module:callable; default: built-in BM25",
+    )
 
     args = parser.parse_args(argv)
     if args.cmd == "ask":
@@ -49,11 +72,16 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(ans.__dict__, default=lambda o: o.__dict__, indent=2))
         return
 
-    report = run_eval(k=args.k)
+    report = run_eval(
+        k=args.k,
+        retriever=_load_retriever(args.retriever),
+        golden_path=args.golden,
+    )
     print(
         json.dumps(
             {
                 "n": report.n,
+                "retriever": report.retriever,
                 "recall_at_k": round(report.recall_at_k, 4)
                 if report.recall_at_k is not None
                 else None,
