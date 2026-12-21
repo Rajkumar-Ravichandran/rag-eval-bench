@@ -38,9 +38,12 @@ def build_leann_index(
         embedding_model=embedding_model,
     )
     for chunk in records:
+        metadata = {"doc_id": chunk.doc_id, "chunk_id": chunk.chunk_id}
+        if chunk.trust_tier is not None:
+            metadata["trust_tier"] = chunk.trust_tier
         builder.add_text(
             chunk.text,
-            metadata={"doc_id": chunk.doc_id, "chunk_id": chunk.chunk_id},
+            metadata=metadata,
         )
     target = Path(index_path).expanduser()
     builder.build_index(str(target))
@@ -115,11 +118,19 @@ class LeannRetriever:
             key = (doc_id, chunk_id)
             chunk = self._by_id.get(key)
             if chunk is None:
-                raise ValueError(f"LEANN result references unknown local chunk: {doc_id}/{chunk_id}")
+                raise ValueError(
+                    f"LEANN result references unknown local chunk: {doc_id}/{chunk_id}"
+                )
             if key in seen:
                 raise ValueError(f"LEANN returned duplicate local chunk: {doc_id}/{chunk_id}")
             if getattr(result, "text", None) != chunk.text:
-                raise ValueError(f"LEANN index text differs from the local corpus: {doc_id}/{chunk_id}")
+                raise ValueError(
+                    f"LEANN index text differs from the local corpus: {doc_id}/{chunk_id}"
+                )
+            if metadata.get("trust_tier") != chunk.trust_tier:
+                raise ValueError(
+                    f"LEANN index trust tier differs from the local corpus: {doc_id}/{chunk_id}"
+                )
             raw_score = getattr(result, "score", None)
             valid_type = isinstance(raw_score, int | float) and not isinstance(raw_score, bool)
             try:

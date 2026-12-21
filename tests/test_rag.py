@@ -50,10 +50,7 @@ def test_answer_question_rejects_invalid_abstain_threshold(threshold) -> None:
 def test_answer_question_accepts_a_negative_threshold_for_distance_scores() -> None:
     question = "Enterprise plan monthly price"
     retriever = BM25Retriever()
-    hits = [
-        Hit(hit.chunk, score=-0.2, rank=hit.rank)
-        for hit in retriever.search(question, k=3)
-    ]
+    hits = [Hit(hit.chunk, score=-0.2, rank=hit.rank) for hit in retriever.search(question, k=3)]
 
     answer = answer_question(
         retriever,
@@ -212,8 +209,7 @@ def test_eval_accepts_custom_retriever_and_searches_once_per_question(tmp_path) 
 
     golden = tmp_path / "custom-golden.jsonl"
     golden.write_text(
-        '{"id":"price","question":"Enterprise plan monthly price",'
-        '"gold_doc_ids":["pricing"]}\n',
+        '{"id":"price","question":"Enterprise plan monthly price","gold_doc_ids":["pricing"]}\n',
         encoding="utf-8",
     )
     retriever = CountingRetriever()
@@ -237,24 +233,25 @@ def test_cli_loads_local_retriever_factory(tmp_path, monkeypatch, capsys) -> Non
     monkeypatch.syspath_prepend(str(tmp_path))
     golden = tmp_path / "golden.jsonl"
     golden.write_text(
-        '{"id":"price","question":"Enterprise plan monthly price",'
-        '"gold_doc_ids":["pricing"]}\n',
+        '{"id":"price","question":"Enterprise plan monthly price","gold_doc_ids":["pricing"]}\n',
         encoding="utf-8",
     )
 
     from ragbench.cli import main
 
-    main([
-        "eval",
-        "--golden",
-        str(golden),
-        "--retriever",
-        "local_adapter:create_retriever",
-        "--fail-below",
-        "0",
-        "--abstain-threshold",
-        "0.5",
-    ])
+    main(
+        [
+            "eval",
+            "--golden",
+            str(golden),
+            "--retriever",
+            "local_adapter:create_retriever",
+            "--fail-below",
+            "0",
+            "--abstain-threshold",
+            "0.5",
+        ]
+    )
 
     report = json.loads(capsys.readouterr().out)
     assert report["retriever"].endswith("BM25Retriever")
