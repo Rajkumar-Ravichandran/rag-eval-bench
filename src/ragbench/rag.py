@@ -6,7 +6,7 @@ import math
 from dataclasses import dataclass
 
 from ragbench.corpus import tokenize_for_bm25
-from ragbench.retriever import BM25Retriever
+from ragbench.retriever import Hit, Retriever
 
 _STOPWORDS = frozenset(
     {
@@ -64,11 +64,12 @@ class Answer:
 
 
 def answer_question(
-    retriever: BM25Retriever,
+    retriever: Retriever,
     question: str,
     *,
     k: int = 3,
     abstain_threshold: float = 1.2,
+    hits: list[Hit] | None = None,
 ) -> Answer:
     if isinstance(k, bool) or not isinstance(k, int) or k <= 0:
         raise ValueError("k must be a positive integer")
@@ -79,8 +80,8 @@ def answer_question(
         or abstain_threshold < 0
     ):
         raise ValueError("abstain_threshold must be a finite non-negative number")
-    hits = retriever.search(question, k=k)
-    if not hits:
+    selected_hits = retriever.search(question, k=k) if hits is None else hits
+    if not selected_hits:
         return Answer(
             question=question,
             text=None,
@@ -88,7 +89,7 @@ def answer_question(
             abstain=True,
             reason="no_hits",
         )
-    top = hits[0]
+    top = selected_hits[0]
     if top.score < abstain_threshold or not _enough_overlap(question, top.chunk.text):
         return Answer(
             question=question,
@@ -98,7 +99,8 @@ def answer_question(
             reason="low_retrieval_confidence",
         )
     citations = [
-        Citation(doc_id=h.chunk.doc_id, chunk_id=h.chunk.chunk_id, score=h.score) for h in hits
+        Citation(doc_id=h.chunk.doc_id, chunk_id=h.chunk.chunk_id, score=h.score)
+        for h in selected_hits
     ]
     return Answer(
         question=question,

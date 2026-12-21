@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -175,6 +176,68 @@ def test_eval_rejects_golden_rows_with_unknown_corpus_documents(monkeypatch) -> 
 
     with pytest.raises(ValueError, match="stale-reference.*missing-doc"):
         run_eval()
+
+
+def test_eval_accepts_custom_retriever_and_searches_once_per_question(tmp_path) -> None:
+    delegate = BM25Retriever()
+
+    class CountingRetriever:
+        chunks = delegate.chunks
+
+        def __init__(self) -> None:
+            self.search_calls = 0
+
+        def search(self, question: str, k: int = 5):
+            self.search_calls += 1
+            return delegate.search(question, k=k)
+
+    golden = tmp_path / "custom-golden.jsonl"
+    golden.write_text(
+        '{"id":"price","question":"Enterprise plan monthly price",'
+        '"gold_doc_ids":["pricing"]}\n',
+        encoding="utf-8",
+    )
+    retriever = CountingRetriever()
+
+    report = run_eval(retriever=retriever, golden_path=golden)
+
+    assert report.n == 1
+    assert report.citation_hit_rate == 1.0
+    assert retriever.search_calls == 1
+    assert report.retriever.endswith("CountingRetriever")
+
+
+def test_cli_loads_local_retriever_factory(tmp_path, monkeypatch, capsys) -> None:
+    adapter = tmp_path / "local_adapter.py"
+    adapter.write_text(
+        "from ragbench.retriever import BM25Retriever\n"
+        "def create_retriever():\n"
+        "    return BM25Retriever()\n",
+        encoding="utf-8",
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(
+        '{"id":"price","question":"Enterprise plan monthly price",'
+        '"gold_doc_ids":["pricing"]}\n',
+        encoding="utf-8",
+    )
+
+    from ragbench.cli import main
+
+    main([
+        "eval",
+        "--golden",
+        str(golden),
+        "--retriever",
+        "local_adapter:create_retriever",
+        "--fail-below",
+        "0",
+    ])
+
+    report = json.loads(capsys.readouterr().out)
+    assert report["retriever"].endswith("BM25Retriever")
+    assert report["citation_hit_rate"] == 1.0
 
 
 def test_retriever_preserves_explicit_empty_corpus() -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol, runtime_checkable
 
 from rank_bm25 import BM25Okapi
 
@@ -14,6 +15,16 @@ class Hit:
     chunk: Chunk
     score: float
     rank: int
+
+
+@runtime_checkable
+class Retriever(Protocol):
+    """Minimal local interface required by the answer and evaluation pipeline."""
+
+    @property
+    def chunks(self) -> list[Chunk]: ...
+
+    def search(self, query: str, k: int = 5) -> list[Hit]: ...
 
 
 class BM25Retriever:
