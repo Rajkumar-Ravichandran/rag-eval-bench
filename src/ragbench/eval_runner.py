@@ -44,6 +44,10 @@ class EvalReport:
     keyword_overlap_recall: float | None
     cases: list[EvalCase] = field(default_factory=list)
     retriever: str = "BM25Retriever"
+    k: int = 5
+    abstain_threshold: float = 1.2
+    retriever_score_direction: str | None = None
+    retriever_score_transform: str | None = None
 
 
 class _DuplicateJSONKeyError(ValueError):
@@ -194,4 +198,8 @@ def run_eval(
         ),
         cases=cases,
         retriever=f"{type(retriever).__module__}.{type(retriever).__qualname__}",
+        k=k,
+        abstain_threshold=abstain_threshold,
+        retriever_score_direction=getattr(retriever, "score_direction", None),
+        retriever_score_transform=getattr(retriever, "score_transform", None),
     )

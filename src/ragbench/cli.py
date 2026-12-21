@@ -49,6 +49,16 @@ def _probability(value: str) -> float:
     return parsed
 
 
+def _finite_number(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("must be a finite number") from exc
+    if not math.isfinite(parsed):
+        raise argparse.ArgumentTypeError("must be a finite number")
+    return parsed
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="RAG eval bench")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -59,6 +69,12 @@ def main(argv: list[str] | None = None) -> None:
     ev = sub.add_parser("eval", help="Run golden eval")
     ev.add_argument("--k", type=_positive_int, default=5)
     ev.add_argument("--fail-below", type=_probability, default=0.75, help="Min citation_hit_rate")
+    ev.add_argument(
+        "--abstain-threshold",
+        type=_finite_number,
+        default=1.2,
+        help="minimum retrieval score for an answer (calibrate per retriever)",
+    )
     ev.add_argument("--golden", type=Path, help="golden JSONL file (default: bundled set)")
     ev.add_argument(
         "--retriever",
@@ -72,16 +88,27 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(ans.__dict__, default=lambda o: o.__dict__, indent=2))
         return
 
-    report = run_eval(
-        k=args.k,
-        retriever=_load_retriever(args.retriever),
-        golden_path=args.golden,
-    )
+    retriever = _load_retriever(args.retriever)
+    try:
+        report = run_eval(
+            k=args.k,
+            abstain_threshold=args.abstain_threshold,
+            retriever=retriever,
+            golden_path=args.golden,
+        )
+    finally:
+        close = getattr(retriever, "close", None)
+        if callable(close):
+            close()
     print(
         json.dumps(
             {
                 "n": report.n,
                 "retriever": report.retriever,
+                "retriever_score_direction": report.retriever_score_direction,
+                "retriever_score_transform": report.retriever_score_transform,
+                "k": report.k,
+                "abstain_threshold": report.abstain_threshold,
                 "recall_at_k": round(report.recall_at_k, 4)
                 if report.recall_at_k is not None
                 else None,
