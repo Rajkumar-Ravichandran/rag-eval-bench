@@ -77,9 +77,8 @@ def answer_question(
         isinstance(abstain_threshold, bool)
         or not isinstance(abstain_threshold, (int, float))
         or not math.isfinite(abstain_threshold)
-        or abstain_threshold < 0
     ):
-        raise ValueError("abstain_threshold must be a finite non-negative number")
+        raise ValueError("abstain_threshold must be a finite number")
     selected_hits = retriever.search(question, k=k) if hits is None else hits
     if not selected_hits:
         return Answer(

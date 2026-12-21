@@ -5,7 +5,7 @@ import pytest
 
 from ragbench.eval_runner import EvalReport, EvalRow, load_golden, run_eval
 from ragbench.rag import Answer, _enough_overlap, answer_question, keyword_overlap_baseline
-from ragbench.retriever import BM25Retriever
+from ragbench.retriever import BM25Retriever, Hit
 
 
 def test_enterprise_price_citation() -> None:
@@ -39,12 +39,31 @@ def test_abstain_off_corpus() -> None:
     assert ans.abstain
 
 
-@pytest.mark.parametrize("threshold", [float("nan"), float("inf"), -0.1, True])
+@pytest.mark.parametrize("threshold", [float("nan"), float("inf"), True])
 def test_answer_question_rejects_invalid_abstain_threshold(threshold) -> None:
-    with pytest.raises(ValueError, match="abstain_threshold must be a finite non-negative number"):
+    with pytest.raises(ValueError, match="abstain_threshold must be a finite number"):
         answer_question(
             BM25Retriever(), "Enterprise plan monthly price", abstain_threshold=threshold
         )
+
+
+def test_answer_question_accepts_a_negative_threshold_for_distance_scores() -> None:
+    question = "Enterprise plan monthly price"
+    retriever = BM25Retriever()
+    hits = [
+        Hit(hit.chunk, score=-0.2, rank=hit.rank)
+        for hit in retriever.search(question, k=3)
+    ]
+
+    answer = answer_question(
+        retriever,
+        question,
+        hits=hits,
+        abstain_threshold=-0.5,
+    )
+
+    assert not answer.abstain
+    assert answer.citations[0].doc_id == "pricing"
 
 
 @pytest.mark.parametrize("k", [0, -1, 1.5, True])
@@ -233,10 +252,13 @@ def test_cli_loads_local_retriever_factory(tmp_path, monkeypatch, capsys) -> Non
         "local_adapter:create_retriever",
         "--fail-below",
         "0",
+        "--abstain-threshold",
+        "0.5",
     ])
 
     report = json.loads(capsys.readouterr().out)
     assert report["retriever"].endswith("BM25Retriever")
+    assert report["abstain_threshold"] == 0.5
     assert report["citation_hit_rate"] == 1.0
 
 

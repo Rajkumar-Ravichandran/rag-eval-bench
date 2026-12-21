@@ -42,6 +42,38 @@ per question for both answer generation and retrieval metrics. This keeps result
 retriever is stochastic. The JSON report names the retriever. No cloud service or API key is
 required by the evaluator.
 
+### Optional LEANN adapter
+
+The optional `ragbench.integrations.leann` adapter connects a local LEANN index. Install LEANN
+separately because its backend needs large native and machine-learning packages. Build an index
+from this repo's corpus with its local sentence-transformer model:
+
+```bash
+python - <<'PY'
+from ragbench.integrations.leann import build_leann_index
+
+build_leann_index(".local/ragbench.leann")
+PY
+```
+
+The first model use can download model files. After that, index build and query use the local
+model. The builder stores each document and chunk ID as metadata. The adapter checks those IDs
+and exact chunk text against the local corpus before it reports a hit. It rejects unknown IDs,
+duplicate hits, stale text, and non-finite scores.
+
+```bash
+RAGBENCH_LEANN_INDEX=.local/ragbench.leann \
+  ragbench eval --retriever ragbench.integrations.leann:create_retriever \
+  --golden eval/golden.jsonl --abstain-threshold 0 --fail-below 0
+```
+
+The default score direction is higher-is-better. If the LEANN index uses a distance metric, set
+`RAGBENCH_LEANN_SCORE_DIRECTION=lower`; the adapter negates those distances. Retrieval score
+ranges differ between backends. Calibrate `--abstain-threshold` on separate validation questions
+before you compare abstention or citation results. The report records the threshold, score
+direction, and transform. Keep `--fail-below` as a release gate for held-out questions. The
+adapter does not send data to a cloud service.
+
 See [PLAN.md](PLAN.md) and [CASE_STUDY.md](CASE_STUDY.md).
 
 ## Related repo
