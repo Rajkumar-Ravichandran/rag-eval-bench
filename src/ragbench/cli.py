@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 
+from ragbench.corpus import TRUST_TIERS
 from ragbench.eval_runner import run_eval
 from ragbench.rag import answer_question
 from ragbench.retriever import BM25Retriever, Retriever
@@ -77,6 +78,11 @@ def main(argv: list[str] | None = None) -> None:
     )
     ev.add_argument("--golden", type=Path, help="golden JSONL file (default: bundled set)")
     ev.add_argument(
+        "--min-trust-tier",
+        choices=TRUST_TIERS,
+        help="exclude retrieved chunks below this trust tier, including ungraded chunks",
+    )
+    ev.add_argument(
         "--retriever",
         help="local factory as module:callable; default: built-in BM25",
     )
@@ -95,6 +101,7 @@ def main(argv: list[str] | None = None) -> None:
             abstain_threshold=args.abstain_threshold,
             retriever=retriever,
             golden_path=args.golden,
+            min_trust_tier=args.min_trust_tier,
         )
     finally:
         close = getattr(retriever, "close", None)
@@ -109,6 +116,17 @@ def main(argv: list[str] | None = None) -> None:
                 "retriever_score_transform": report.retriever_score_transform,
                 "k": report.k,
                 "abstain_threshold": report.abstain_threshold,
+                "min_trust_tier": report.min_trust_tier,
+                "raw_recall_at_k": round(report.raw_recall_at_k, 4)
+                if report.raw_recall_at_k is not None
+                else None,
+                "trust_filter_rejection_rate": round(report.trust_filter_rejection_rate, 4)
+                if report.trust_filter_rejection_rate is not None
+                else None,
+                "trust_filter_rejected_hits": report.trust_filter_rejected_hits,
+                "trust_filter_enabled": report.trust_filter_enabled,
+                "trust_filter_tiers": report.trust_filter_tiers,
+                "trust_filtered_case_count": report.trust_filtered_case_count,
                 "recall_at_k": round(report.recall_at_k, 4)
                 if report.recall_at_k is not None
                 else None,

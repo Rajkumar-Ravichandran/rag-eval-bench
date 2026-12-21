@@ -14,7 +14,7 @@ from ragbench.integrations.leann import (
 
 
 def test_build_leann_index_uses_local_embeddings_and_stable_metadata(tmp_path) -> None:
-    chunks = [Chunk("policy", "policy#0", "Refunds are available within 30 days.")]
+    chunks = [Chunk("policy", "policy#0", "Refunds are available within 30 days.", "silver")]
     calls = {"add": [], "path": None}
 
     class FakeBuilder:
@@ -39,7 +39,7 @@ def test_build_leann_index_uses_local_embeddings_and_stable_metadata(tmp_path) -
     assert calls["add"] == [
         (
             "Refunds are available within 30 days.",
-            {"doc_id": "policy", "chunk_id": "policy#0"},
+            {"doc_id": "policy", "chunk_id": "policy#0", "trust_tier": "silver"},
         )
     ]
     assert calls["path"] == str(target)
@@ -47,7 +47,7 @@ def test_build_leann_index_uses_local_embeddings_and_stable_metadata(tmp_path) -
 
 def test_search_maps_leann_metadata_and_reverses_distance_scores() -> None:
     chunks = [
-        Chunk("policy", "policy#0", "Refunds are available within 30 days."),
+        Chunk("policy", "policy#0", "Refunds are available within 30 days.", "silver"),
         Chunk("policy", "policy#1", "A receipt is required."),
     ]
     calls = {}
@@ -57,7 +57,7 @@ def test_search_maps_leann_metadata_and_reverses_distance_scores() -> None:
             calls["search"] = (query, top_k)
             return [
                 SimpleNamespace(
-                    metadata={"doc_id": "policy", "chunk_id": "policy#0"},
+                    metadata={"doc_id": "policy", "chunk_id": "policy#0", "trust_tier": "silver"},
                     text=chunks[0].text,
                     score=0.2,
                 ),
@@ -112,9 +112,7 @@ def test_search_maps_leann_metadata_and_reverses_distance_scores() -> None:
 def test_search_rejects_stale_unknown_or_nonfinite_results(metadata, text, score, message) -> None:
     chunk = Chunk("policy", "policy#0", "Refunds are available within 30 days.")
     searcher = SimpleNamespace(
-        search=lambda _query, top_k: [
-            SimpleNamespace(metadata=metadata, text=text, score=score)
-        ]
+        search=lambda _query, top_k: [SimpleNamespace(metadata=metadata, text=text, score=score)]
     )
     retriever = LeannRetriever("unused.leann", [chunk], searcher=searcher)
 
@@ -193,13 +191,10 @@ def test_leann_distance_scores_work_through_the_full_evaluator(tmp_path) -> None
             )
         ]
     )
-    retriever = LeannRetriever(
-        "unused.leann", [chunk], score_direction="lower", searcher=searcher
-    )
+    retriever = LeannRetriever("unused.leann", [chunk], score_direction="lower", searcher=searcher)
     golden = tmp_path / "golden.jsonl"
     golden.write_text(
-        '{"id":"price","question":"Enterprise plan monthly price",'
-        '"gold_doc_ids":["pricing"]}\n',
+        '{"id":"price","question":"Enterprise plan monthly price","gold_doc_ids":["pricing"]}\n',
         encoding="utf-8",
     )
 

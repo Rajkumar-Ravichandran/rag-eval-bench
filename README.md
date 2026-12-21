@@ -42,6 +42,41 @@ per question for both answer generation and retrieval metrics. This keeps result
 retriever is stochastic. The JSON report names the retriever. No cloud service or API key is
 required by the evaluator.
 
+## Evaluate evidence trust tiers
+
+RAG Eval Bench can compare retrieval quality before and after a minimum evidence-trust rule.
+The supported tiers are `quarantine`, `bronze`, `silver`, and `gold`, from lowest to highest.
+Unrated chunks fail a configured minimum. Without a minimum, retrieval behavior stays unchanged.
+
+Add optional labels in `data/corpus/trust_tiers.json`:
+
+```json
+{
+  "format_version": 1,
+  "chunk_tiers": {
+    "pricing#0": "gold",
+    "pricing#1": "bronze"
+  }
+}
+```
+
+Chunk IDs follow the current paragraph split. The loader rejects unknown chunk IDs and tier names.
+Keep this manifest with the corpus version it labels. A local evaluation can then apply a threshold:
+
+```bash
+ragbench eval --min-trust-tier silver --fail-below 0
+```
+
+A golden JSONL row can set its own `min_trust_tier`; the CLI option overrides row values. The
+evaluator filters the retriever's raw top *k* chunks before answer and citation scoring. It does not
+search deeper to replace rejected chunks. This measures the effect of applying a trust gate to the
+current retrieval result; it does not measure a backend that filters before ranking. `recall_at_k`
+and citation metrics use accepted chunks. The report also includes `raw_recall_at_k`, the rejected
+chunk IDs, rejection rate, and abstention after filtering. This exposes the trade-off between
+excluding low-trust evidence and losing relevant coverage. It does not claim that a tier is true:
+teams must define and review their own evidence labels. This independent evaluation approach follows
+the growing use of graded evidence in current GraphRAG systems, including [Semantica 0.8.0](https://github.com/semantica-agi/semantica/releases/tag/v0.8.0).
+
 ### Optional LEANN adapter
 
 The optional `ragbench.integrations.leann` adapter connects a local LEANN index. Install LEANN
