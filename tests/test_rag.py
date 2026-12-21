@@ -227,6 +227,24 @@ def test_golden_loader_rejects_duplicate_ids_and_missing_answerable_gold(tmp_pat
         load_golden(golden)
 
 
+@pytest.mark.parametrize(
+    "row",
+    [
+        '{"id":"q1","id":"q2","question":"Question?","gold_doc_ids":["doc"]}',
+        (
+            '{"id":"q1","question":"Question?","gold_doc_ids":["doc"],'
+            '"metadata":{"source":"first","source":"second"}}'
+        ),
+    ],
+)
+def test_golden_loader_rejects_duplicate_json_keys(tmp_path, row: str) -> None:
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text(row + "\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="invalid JSON in golden set line 1: duplicate key"):
+        load_golden(golden)
+
+
 def test_golden_loader_rejects_empty_sets(tmp_path) -> None:
     golden = tmp_path / "golden.jsonl"
     golden.write_text("\n  \n", encoding="utf-8")

@@ -45,6 +45,19 @@ class EvalReport:
     cases: list[EvalCase] = field(default_factory=list)
 
 
+class _DuplicateJSONKeyError(ValueError):
+    pass
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJSONKeyError(f"duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
 def load_golden(path: Path | None = None) -> list[EvalRow]:
     p = path or GOLDEN
     rows: list[EvalRow] = []
@@ -53,7 +66,9 @@ def load_golden(path: Path | None = None) -> list[EvalRow]:
         if not line.strip():
             continue
         try:
-            obj = json.loads(line)
+            obj = json.loads(line, object_pairs_hook=_reject_duplicate_json_keys)
+        except _DuplicateJSONKeyError as exc:
+            raise ValueError(f"invalid JSON in golden set line {line_number}: {exc}") from exc
         except json.JSONDecodeError as exc:
             raise ValueError(f"invalid JSON in golden set line {line_number}") from exc
         if not isinstance(obj, dict):
